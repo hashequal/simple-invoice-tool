@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<!--
+  Simple Invoice Tool
+
+  This file is the page layout. Behavior is in app.js, and shared styles are in input.css.
+
+  Attributes that connect this page to app.js:
+
+    data-field        Editable field, named by its path in the JSON
+    data-item         Editable field inside a line item row
+    data-show         Read-only text that app.js fills in
+    data-remove       Button that removes a line item
+    data-placeholder  Hint for an empty text field, which also makes the field editable
+
+  Dates, quantities and rates appear twice: an input for the screen and formatted text for print.
+  "print:hidden" hides something in print. "hidden print:inline" shows it only in print.
+
+  Every button and field has a tooltip in its "title": a short phrase with no period.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Page title: app.js adds the invoice number, and browsers use it to name the PDF -->
+  <title>Simple Invoice Tool</title>
+
+  <!-- Styles: built from input.css, so edit that file instead of styles.css -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-neutral-100 text-neutral-900 print:bg-white">
+
+  <!-- Toolbar -->
+  <header class="sticky top-0 z-10 border-b border-neutral-200 bg-white text-sm print:hidden">
+    <div class="mx-auto flex max-w-[8.5in] flex-wrap items-center gap-2 px-4 py-3">
+      <h1 class="mr-auto text-base font-semibold">Simple Invoice Tool</h1>
+      <label title="Mark as paid, which adds a PAID stamp and puts &quot;Paid&quot; in file names"
+             class="mr-2 flex cursor-pointer items-center gap-2 font-medium">
+        <input id="paid" type="checkbox" class="size-4 accent-emerald-600"> Paid
+      </label>
+      <button id="new" type="button"
+              title="Clear everything and start a new invoice"
+              class="btn">New</button>
+      <button id="open" type="button"
+              title="Replace this invoice with one from a JSON file"
+              class="btn">Open JSON</button>
+      <button id="edit" type="button"
+              title="View or edit this invoice as JSON"
+              class="btn">Edit JSON</button>
+      <button id="save" type="button"
+              title="Download this invoice as a JSON file to open again later"
+              class="btn">Save JSON</button>
+      <button id="print" type="button"
+              title="Print this invoice or save it as a PDF"
+              class="btn-dark">Print / PDF</button>
+
+      <!-- File picker: opened by the "Open JSON" button -->
+      <input id="file" type="file" accept=".json,application/json" class="hidden">
+    </div>
+  </header>
+
+  <!-- Invoice: the only part that prints -->
+  <main id="invoice" class="mx-auto my-6 min-h-[11in] max-w-[8.5in] space-y-10 bg-white p-6 shadow-sm sm:p-12
+                            print:m-0 print:min-h-0 print:max-w-none print:p-0 print:shadow-none">
+
+    <!-- Your company, invoice number and date -->
+    <section class="flex justify-between gap-8">
+      <div class="min-w-0 flex-1">
+        <div data-field="company.name" data-placeholder="Your company" aria-label="Company name"
+             title="Your company or business name"
+             class="field text-xl font-semibold"></div>
+        <div data-field="company.address" data-placeholder="Your address" aria-label="Company address"
+             title="Your address, on as many lines as you need"
+             class="field mt-1 text-neutral-600"></div>
+      </div>
+      <div class="text-right">
+        <h2 class="text-3xl font-semibold tracking-tight">INVOICE</h2>
+        <dl class="mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+          <dt class="text-neutral-500">Number</dt>
+          <dd data-field="invoiceNumber" data-placeholder="INV-001" aria-label="Invoice number"
+              title="Invoice number, also used in file names"
+              class="field max-w-48"></dd>
+          <dt class="text-neutral-500">Date</dt>
+          <dd>
+            <input data-field="invoiceDate" type="date" aria-label="Invoice date"
+                   title="Date of this invoice"
+                   class="field print:hidden">
+            <span data-show="invoiceDate" class="hidden print:inline"></span>
+          </dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Client and paid stamp: side by side, so showing the stamp moves nothing -->
+    <section class="flex justify-between gap-8">
+      <div class="min-w-0 flex-1">
+        <h3 class="label mb-1">Bill to</h3>
+        <div data-field="client.name" data-placeholder="Client name" aria-label="Client name"
+             title="Person or company you are billing"
+             class="field font-semibold"></div>
+        <div data-field="client.address" data-placeholder="Client address" aria-label="Client address"
+             title="Client address, on as many lines as you need"
+             class="field text-neutral-600"></div>
+      </div>
+      <div id="paidStamp" class="text-right" hidden>
+        <span class="inline-block rounded border-2 border-emerald-600 px-3 py-1 text-sm font-bold
+                     tracking-widest text-emerald-600">PAID</span>
+        <div class="mt-1 text-sm text-neutral-600">
+          <input data-field="datePaid" type="date" aria-label="Date paid"
+                 title="Date the payment was received"
+                 class="field print:hidden">
+          <span data-show="datePaid" class="hidden print:inline"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Line items and total -->
+    <section>
+      <table class="w-full">
+        <thead>
+          <tr class="label border-b-2 border-neutral-900">
+            <th class="py-2 text-left">Description</th>
+            <th class="w-16 py-2 text-right">Qty</th>
+            <th class="w-28 py-2 text-right">Rate</th>
+            <th class="w-28 py-2 text-right">Amount</th>
+            <th class="w-7 print:hidden"><span class="sr-only">Remove</span></th>
+          </tr>
+        </thead>
+        <!-- Rows: added by app.js from the itemRow template below -->
+        <tbody id="items"></tbody>
+      </table>
+      <div class="mt-3 flex items-start justify-between break-inside-avoid">
+        <button id="add" type="button"
+                title="Add another line to the invoice"
+                class="btn text-sm print:hidden">+ Add item</button>
+        <div class="ml-auto flex gap-8 pr-7 text-xl font-bold print:pr-0">
+          <span>Total</span>
+          <output id="total"
+                  title="All line amounts added together"
+                  class="tabular-nums"></output>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notes: not printed when empty -->
+    <section class="break-inside-avoid">
+      <h3 class="label mb-1">Notes</h3>
+      <div data-field="notes" data-placeholder="Thank you for your business." aria-label="Notes"
+           title="Message to your client, not printed if empty"
+           class="field"></div>
+    </section>
+
+    <!-- Payment details: not printed when empty -->
+    <section class="break-inside-avoid">
+      <h3 class="label mb-1">Payment details</h3>
+      <div data-field="bankDetails" data-placeholder="Bank, account name, routing and account numbers"
+           aria-label="Payment details"
+           title="How your client can pay you, not printed if empty"
+           class="field"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="pb-6 text-center text-sm text-neutral-500 print:hidden">
+    <!-- TODO: replace with the repo URL -->
+    <a href="https://github.com/" target="_blank" rel="noopener"
+       title="View the source code in a new tab"
+       class="underline-offset-4 hover:text-neutral-900 hover:underline">GitHub</a>
+  </footer>
+
+  <!-- JSON editor: pop-up opened by the "Edit JSON" button -->
+  <dialog id="editor" aria-labelledby="editorTitle"
+          class="m-auto w-[min(44rem,calc(100vw-2rem))] rounded-lg bg-white p-5 text-sm text-neutral-900
+                 shadow-xl backdrop:bg-black/40 print:hidden">
+    <h2 id="editorTitle" class="text-base font-semibold">Edit JSON</h2>
+    <textarea id="editorText" aria-label="Invoice JSON" spellcheck="false" autocapitalize="off"
+              title="Edit this invoice or paste in another one"
+              class="mt-3 block h-[60vh] w-full resize-none rounded-md border border-neutral-300 bg-neutral-50
+                     p-3 font-mono text-[13px] leading-relaxed outline-none focus:ring-2 focus:ring-neutral-400"></textarea>
+    <div class="mt-3 flex items-center justify-end gap-2">
+      <p id="editorError" role="alert" class="mr-auto min-w-0 wrap-anywhere text-red-600"></p>
+      <button id="editorCancel" type="button"
+              title="Close without changing the invoice"
+              class="btn">Cancel</button>
+      <button id="editorApply" type="button"
+              title="Update the invoice with this JSON"
+              class="btn-dark">Apply</button>
+    </div>
+  </dialog>
+
+  <!-- Line item row: copied by app.js for each item -->
+  <template id="itemRow">
+    <tr class="break-inside-avoid border-b border-neutral-200 align-top">
+      <td class="py-2 pr-4">
+        <div data-item="description" data-placeholder="Service or product" aria-label="Description"
+             title="Service or product you are billing for"
+             class="field"></div>
+      </td>
+      <td class="py-2 text-right tabular-nums">
+        <input data-item="quantity" type="number" step="any" aria-label="Quantity"
+               title="Number of units or hours, decimals allowed"
+               class="field w-full text-right print:hidden">
+        <span data-show="quantity" class="hidden print:inline"></span>
+      </td>
+      <td class="py-2 text-right tabular-nums">
+        <input data-item="rate" type="number" step="any" aria-label="Rate"
+               title="Price for one unit or hour, in US dollars"
+               class="field w-full text-right print:hidden">
+        <span data-show="rate" class="hidden print:inline"></span>
+      </td>
+      <td data-show="amount"
+          title="Quantity times rate, calculated for you"
+          class="py-2 text-right tabular-nums"></td>
+      <td class="py-2 text-right print:hidden">
+        <button type="button" data-remove aria-label="Remove item"
+                title="Remove this line"
+                class="cursor-pointer rounded px-1.5 text-neutral-400 hover:text-red-600 focus-visible:outline-2
+                       focus-visible:outline-neutral-500">&times;</button>
+      </td>
+    </tr>
+  </template>
+
+  <!-- Behavior -->
+  <script src="app.js"></script>
+</body>
+</html>

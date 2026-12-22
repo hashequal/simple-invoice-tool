@@ -1,0 +1,50 @@
+/*
+ * Simple Invoice Tool
+ *
+ * This file is the source for styles.css. Do not edit styles.css directly.
+ *
+ * Build once:             ./tailwindcss -i input.css -o styles.css --minify
+ * Rebuild on every save:  ./tailwindcss -i input.css -o styles.css --minify --watch
+ *
+ * Build again after changing this file, or any Tailwind classes in index.html or app.js.
+ */
+
+/* Tailwind: only look for classes in these two files */
+@import "tailwindcss" source(none);
+@source "./index.html";
+@source "./app.js";
+
+/* Paper margins */
+@page { margin: 0.5in; }
+
+/* Editable field: looks like plain text until you hover over it or click into it */
+@utility field {
+  @apply -mx-1 rounded px-1 outline-none print:mx-0 print:px-0 print:caret-transparent
+         not-print:hover:bg-neutral-100 not-print:focus:bg-neutral-100
+         not-print:focus:ring-2 not-print:focus:ring-neutral-400;
+
+  /* Text fields: keep line breaks and wrap long words */
+  &[contenteditable] { @apply whitespace-pre-wrap wrap-anywhere; }
+
+  /* Empty text fields: show the placeholder, but never print it */
+  &[contenteditable]:empty::before {
+    content: attr(data-placeholder);
+    @apply text-neutral-400 print:hidden;
+  }
+
+  /* Number fields: hide the up and down arrows */
+  &[type="number"] { appearance: textfield; }
+  &::-webkit-inner-spin-button { appearance: none; }
+}
+
+/* Section label: small uppercase text, such as "Bill to" */
+@utility label { @apply text-xs font-semibold tracking-wider text-neutral-500 uppercase; }
+
+/* Button: white by default */
+@utility btn {
+  @apply cursor-pointer rounded-md border border-neutral-300 bg-white px-3 py-1.5 font-medium hover:bg-neutral-50
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500;
+}
+
+/* Dark button: for the main action */
+@utility btn-dark { @apply btn border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700; }
